@@ -116,6 +116,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload curated listing screenshots
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: listing-screenshots-${{ github.sha }}
+          path: artifacts/listing-screenshots/
+          if-no-files-found: error
+          retention-days: 7
   reproducibility:
     name: Reproducible unsigned APKs
     runs-on: ubuntu-latest
@@ -217,7 +224,7 @@ jobs:
       - name: Download verified E2E screenshots
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: e2e-screenshots-${{ github.sha }}
+          name: listing-screenshots-${{ github.sha }}
           path: fastlane/metadata/android/en-US/images/phoneScreenshots
 
       - name: Prepare release commit and tag

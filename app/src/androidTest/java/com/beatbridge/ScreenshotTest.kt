@@ -2,9 +2,15 @@ package com.beatbridge
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import org.junit.Before
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.View
+import android.widget.FrameLayout
+import androidx.core.widget.NestedScrollView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -22,7 +28,7 @@ import java.io.File
 /**
  * Automated screenshot capture for the F-Droid / Play Store listing.
  *
- * Four screenshots cover every meaningful UI state:
+ * Four curated listing images are supplemented by a comprehensive settings suite:
  *   01_empty_state      – no paired devices found
  *   02_devices_found    – a few devices, none selected
  *   03_device_selected  – one device selected (checkmark + "Watching" header)
@@ -100,6 +106,104 @@ class ScreenshotTest {
             selectedAddress = "A4:77:33:11:BB:10",
             selectedName    = "Sony WH-1000XM5",
         )
+    }
+
+    @Before
+    fun resetFixturePreferences() {
+        assertTrue("Screenshot fixtures require an Android emulator",
+            Build.FINGERPRINT.startsWith("generic") || Build.FINGERPRINT.contains("emulator") ||
+                Build.MODEL.contains("sdk_gphone"))
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+    }
+
+    @Test
+    fun screenshot_05_any_device() {
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(MainActivity.PREF_ANY_DEVICE, true).commit()
+        mainScreen("05_any_device")
+    }
+
+    @Test
+    fun screenshot_06_launch_delay() {
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt(MainActivity.PREF_LAUNCH_DELAY, 5).commit()
+        mainScreen("06_launch_delay", R.id.slider_delay)
+    }
+
+    @Test
+    fun screenshot_07_global_apps() {
+        mainScreen("07_global_apps", R.id.et_app_search)
+    }
+
+    @Test
+    fun screenshot_08_language_picker() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { it.findViewById<View>(R.id.language_setting).performClick() }
+            assertTrue(uiDevice.wait(Until.hasObject(By.text(context.getString(R.string.system_default))), 5000))
+            saveScreenshot("08_language_picker")
+        }
+    }
+
+    @Test
+    fun screenshot_09_per_device_apps() {
+        deviceScreen("09_per_device_apps", DeviceAppsActivity::class.java)
+    }
+
+    @Test
+    fun screenshot_10_ask_on_connection() {
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(MainActivity.PREF_DEVICE_ASK_PREFIX + fixtureAddress, true).commit()
+        deviceScreen("10_ask_on_connection", DeviceAppsActivity::class.java)
+    }
+
+    @Test
+    fun screenshot_11_equalizer() {
+        deviceScreen("11_equalizer", DeviceEqualizerActivity::class.java)
+    }
+
+    @Test
+    fun screenshot_12_whats_new() {
+        ActivityScenario.launch(WhatsNewActivity::class.java).use {
+            saveScreenshot("12_whats_new")
+        }
+    }
+
+    private val fixtureAddress = "02:00:00:00:00:01"
+
+    private fun deviceScreen(filename: String, activity: Class<out android.app.Activity>) {
+        val intent = Intent(context, activity)
+            .putExtra(DeviceAppsActivity.EXTRA_DEVICE_ADDRESS, fixtureAddress)
+            .putExtra(DeviceAppsActivity.EXTRA_DEVICE_NAME, "Demo headphones")
+        ActivityScenario.launch<android.app.Activity>(intent).use {
+            assertTrue(uiDevice.wait(Until.hasObject(By.text("Demo headphones")), 5000))
+            saveScreenshot(filename)
+        }
+    }
+
+    private fun mainScreen(filename: String, scrollTo: Int? = null) {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            if (scrollTo != null) {
+                scenario.onActivity { activity ->
+                    val view = activity.findViewById<View>(scrollTo)
+                    val root = activity.findViewById<FrameLayout>(android.R.id.content)
+                        .getChildAt(0) as NestedScrollView
+                    val rect = android.graphics.Rect()
+                    view.getDrawingRect(rect)
+                    root.offsetDescendantRectToMyCoords(view, rect)
+                    root.scrollTo(0, (rect.top - (120 * activity.resources.displayMetrics.density).toInt()).coerceAtLeast(0))
+                }
+            }
+            saveScreenshot(filename)
+        }
+    }
+
+    private fun saveScreenshot(filename: String) {
+        uiDevice.waitForIdle()
+        Thread.sleep(500)
+        val screenshot = File(outputDir, "$filename.png")
+        assertTrue("Could not capture $filename", uiDevice.takeScreenshot(screenshot, 1.0f, 100))
+        assertTrue("Screenshot was not written: ${screenshot.absolutePath}", screenshot.isFile)
     }
 
     private fun capture(
