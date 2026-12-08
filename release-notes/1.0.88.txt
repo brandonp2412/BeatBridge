@@ -1,0 +1,2 @@
+BeatBridge now opens your apps and starts playback once per Bluetooth connection, even if Android reports the connection more than once.
+If the device disconnects during the delay, the remaining app launches and playback are cancelled.
