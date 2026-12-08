@@ -323,6 +323,14 @@ jobs:
           body_path: release-notes/current.txt
           files: app/build/outputs/apk/release/BeatBridge-*.apk
 
+  publish-google-play:
+    needs: release
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/google-play-release.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
+
   virustotal:
     needs: release
     runs-on: ubuntu-latest

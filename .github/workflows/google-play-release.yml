@@ -1,6 +1,14 @@
 name: Publish Google Play
 
 on:
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+      release_status:
+        default: completed
+        type: string
   workflow_dispatch:
     inputs:
       release_status:
@@ -28,6 +36,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
 
       - name: Set up JDK 21
