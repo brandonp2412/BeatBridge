@@ -3,6 +3,11 @@
 All notable changes to BeatBridge are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.88] - 2026-12-08
+
+BeatBridge now opens your apps and starts playback once per Bluetooth connection, even if Android reports the connection more than once.
+If the device disconnects during the delay, the remaining app launches and playback are cancelled.
+
 ## [1.0.87] - 2026-11-26
 
 ### Changed
