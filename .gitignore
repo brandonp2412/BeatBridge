@@ -52,3 +52,4 @@ key.properties
 
 # Local Serena agent state
 .serena/
+/AGENTS.md
