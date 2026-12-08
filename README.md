@@ -36,3 +36,5 @@ That's it. No account, no ads, no analytics, and no internet connection required
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03_device_selected.png" alt="BeatBridge selected device" width="46%"/>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_full_list.png" alt="BeatBridge device list" width="46%"/>
 </div>
+
+[View all screenshots: phone and tablets, light and dark](https://brandonp2412.github.io/BeatBridge/screenshots/)

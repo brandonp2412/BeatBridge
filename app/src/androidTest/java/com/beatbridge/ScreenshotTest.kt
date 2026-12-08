@@ -201,6 +201,13 @@ class ScreenshotTest {
     private fun saveScreenshot(filename: String) {
         uiDevice.waitForIdle()
         Thread.sleep(500)
+        // Dismiss an "isn't responding" dialog from another process, and never capture one.
+        uiDevice.findObject(By.res("android", "aerr_wait"))?.let {
+            it.click()
+            uiDevice.wait(Until.gone(By.res("android", "aerr_wait")), 5000)
+        }
+        assertTrue("A system error dialog covers $filename",
+            !uiDevice.hasObject(By.res("android", "aerr_close")))
         val screenshot = File(outputDir, "$filename.png")
         assertTrue("Could not capture $filename", uiDevice.takeScreenshot(screenshot, 1.0f, 100))
         assertTrue("Screenshot was not written: ${screenshot.absolutePath}", screenshot.isFile)
@@ -256,9 +263,7 @@ class ScreenshotTest {
             }
 
             Thread.sleep(700) // let layout settle
-            val screenshot = File(outputDir, "$filename.png")
-            assertTrue("Could not capture $filename", uiDevice.takeScreenshot(screenshot, 1.0f, 100))
-            assertTrue("Screenshot was not written: ${screenshot.absolutePath}", screenshot.isFile)
+            saveScreenshot(filename)
         }
     }
 }
