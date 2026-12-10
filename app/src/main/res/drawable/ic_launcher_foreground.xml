@@ -8,17 +8,17 @@
     <path
         android:fillColor="@android:color/transparent"
         android:pathData="M28,54 C34,54 35,42 40,42 C45,42 45,68 50,68 C55,68 55,34 60,34 C65,34 65,62 70,62 C75,62 76,49 82,49"
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="@color/ic_launcher_foreground"
         android:strokeWidth="6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 
     <path
-        android:fillColor="#18FFFF"
+        android:fillColor="@color/ic_launcher_dot_start"
         android:pathData="M28,50 a4,4 0,1 0,0,8 a4,4 0,1 0,0,-8" />
 
     <path
-        android:fillColor="#A878FF"
+        android:fillColor="@color/ic_launcher_dot_end"
         android:pathData="M82,45 a4,4 0,1 0,0,8 a4,4 0,1 0,0,-8" />
 
 </vector>
