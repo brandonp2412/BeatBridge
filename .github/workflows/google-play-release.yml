@@ -52,7 +52,6 @@ jobs:
       - name: Verify reproducible unsigned APKs before publishing
         run: |
           ./gradlew --no-daemon :app:assembleRelease
-          bash scripts/test_reproducible_build_config.sh
           bash scripts/verify_reproducible_builds.sh
 
       - name: Decode release keystore

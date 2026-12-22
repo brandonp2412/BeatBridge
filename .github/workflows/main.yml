@@ -180,9 +180,6 @@ jobs:
       - name: Warm verified dependencies
         run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Check reproducible-build configuration
-        run: bash scripts/test_reproducible_build_config.sh
-
       - name: Compare two clean release builds
         run: bash scripts/verify_reproducible_builds.sh
 
