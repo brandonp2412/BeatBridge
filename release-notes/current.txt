@@ -1,2 +1,1 @@
-BeatBridge now opens your apps and starts playback once per Bluetooth connection, even if Android reports the connection more than once.
-If the device disconnects during the delay, the remaining app launches and playback are cancelled.
+Light and dark launcher icons ship, and CI moves to the standard release flow with the binary verifier as the gate.

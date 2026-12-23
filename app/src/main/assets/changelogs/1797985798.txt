@@ -1,0 +1,1 @@
+Light and dark launcher icons ship, and CI moves to the standard release flow with the binary verifier as the gate.
