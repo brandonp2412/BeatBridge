@@ -1,95 +1,55 @@
+# The same file is used by every app. The package name is in Appfile and
+# lanes only one app needs are in Fastfile.app.
+skip_docs
 default_platform(:android)
 
-platform :android do
+APP_ROOT = File.expand_path("..", __dir__)
+PLACEHOLDER_NOTES = ["bug fixes and improvements", "maintenance and internal changes", "release notes", "tbd", "todo"].freeze
+COMMIT_PREFIX = /^\s*(?:[-•]\s*)?(?:feat|fix|chore|ci|refactor|test|docs|build|perf|style)(?:\([^)]*\))?:/i
 
-  desc "Run unit tests"
-  lane :test do
-    gradle(task: "test")
-  end
-
-  desc "Build a debug APK"
-  lane :build_debug do
-    gradle(task: "assemble", build_type: "Debug")
-  end
-
-  desc "Build an unsigned release APK"
-  lane :build_release do
-    gradle(task: "assemble", build_type: "Release")
-  end
-
-  desc "Capture screenshots on a connected device/emulator (requires Bluetooth)"
-  lane :screenshots do
-    output_dir = File.expand_path(
-      "../metadata/android/en-US/images/phoneScreenshots", __FILE__
-    )
-    FileUtils.mkdir_p(output_dir)
-
-    gradle(task: "assemble", build_type: "Debug")
-    gradle(task: "assemble", build_type: "DebugAndroidTest")
-
-    root = File.expand_path("..", __dir__)
-    apk_dir = File.join(root, "app/build/outputs/apk/debug")
-
-    # The build produces ABI-split APKs; pick the one matching the connected device.
-    device_abi = `adb shell getprop ro.product.cpu.abi`.strip
-    app_apk = File.join(apk_dir, "app-#{device_abi}-debug.apk")
-    # Fall back to a universal APK if an ABI-split one doesn't exist
-    app_apk = File.join(apk_dir, "app-debug.apk") unless File.exist?(app_apk)
-
-    test_apk = File.join(root, "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
-
-    # Install both APKs so the external files dir persists for pulling
-    adb(command: "install -t -r #{app_apk}")
-    adb(command: "install -t -r #{test_apk}")
-
-    # Grant runtime permissions so the app doesn't show a permission dialog during capture
-    adb(command: "shell pm grant com.beatbridge android.permission.BLUETOOTH_CONNECT")
-    adb(command: "shell pm grant com.beatbridge android.permission.POST_NOTIFICATIONS")
-
-    adb(command: "shell am instrument -w " \
-                 "-e class com.beatbridge.ScreenshotTest " \
-                 "com.beatbridge.test/androidx.test.runner.AndroidJUnitRunner")
-
-    sleep(2)
-
-    # Pull screenshots — using Ruby File.join avoids MSYS path mangling
-    sh "adb pull /sdcard/Android/data/com.beatbridge/files/screenshots/. \"#{output_dir}\""
-
-    UI.success "Screenshots saved to #{output_dir}"
-  ensure
-    adb(command: "uninstall com.beatbridge.test") rescue nil
-    adb(command: "uninstall com.beatbridge") rescue nil
-  end
-
-  desc "Regenerate store graphics (icon.png + featureGraphic.png) from their SVG sources"
-  lane :graphics do
-    images_dir = File.expand_path("../metadata/android/en-US/images", __FILE__)
-    ["icon", "featureGraphic"].each do |name|
-      svg = File.join(images_dir, "#{name}.svg")
-      png = File.join(images_dir, "#{name}.png")
-      w, h = name == "icon" ? [512, 512] : [1024, 500]
-      sh "inkscape --export-type=png --export-width=#{w} --export-height=#{h} -o '#{png}' '#{svg}'"
-      UI.success "Generated #{name}.png (#{w}×#{h})"
-    end
-  end
-
-  desc "Run tests and build a release APK"
-  lane :ci do
-    test
-    build_release
-  end
-
-  desc "Upload the complete Google Play store listing without a binary release"
-  lane :metadata do |options|
-    upload_to_play_store(
-      track: options[:track] || "production",
-      skip_upload_apk: true,
-      skip_upload_aab: true,
-      skip_upload_changelogs: true,
-      skip_upload_metadata: false,
-      skip_upload_images: false,
-      skip_upload_screenshots: false
-    )
-  end
-
+def release_notes(version)
+  UI.user_error!("Pass version:<version>") if version.to_s.empty?
+  path = File.join(APP_ROOT, "release-notes", "#{version}.txt")
+  UI.user_error!("Write release-notes/#{version}.txt before releasing") unless File.file?(path)
+  notes = File.read(path, encoding: "UTF-8").strip
+  length = notes.encode("UTF-16LE").bytesize / 2
+  UI.user_error!("Release notes must be 1-500 characters, not #{length}") unless length.between?(1, 500)
+  UI.user_error!("Describe actual changes, not a placeholder") if PLACEHOLDER_NOTES.include?(notes.downcase.gsub(/\A[ •.\-]+|[ •.\-]+\z/, ""))
+  UI.user_error!("Rewrite commit subjects in plain English") if notes.match?(COMMIT_PREFIX)
+  "#{notes}\n"
 end
+
+def write_notes(notes, path)
+  target = File.expand_path(path, APP_ROOT)
+  FileUtils.mkdir_p(File.dirname(target))
+  File.write(target, notes)
+end
+
+platform :android do
+  desc "Check release-notes/<version>.txt and copy it to the comma-separated paths in to:"
+  lane :notes do |options|
+    notes = release_notes(options[:version])
+    options[:to].to_s.split(",").each { |path| write_notes(notes, path) }
+  end
+
+  desc "Publish an app bundle, its release notes and the store listing to Google Play production"
+  lane :release do |options|
+    notes = release_notes(options[:version])
+    aab = File.expand_path(options[:aab].to_s, APP_ROOT)
+    UI.user_error!("No app bundle at #{aab}") unless File.file?(aab)
+    metadata = ["play", "android"].map { |name| File.join(__dir__, "metadata", name) }.find { |path| File.directory?(path) }
+    write_notes(notes, File.join(metadata, "en-US", "changelogs", "default.txt"))
+    upload_to_play_store(
+      aab: aab,
+      metadata_path: metadata,
+      track: "production",
+      release_status: "completed",
+      sync_image_upload: true,
+      # Fail instead of leaving a release waiting for someone to send it for review.
+      changes_not_sent_for_review: false,
+      rescue_changes_not_sent_for_review: false
+    )
+  end
+end
+
+import("Fastfile.app") if File.file?(File.join(__dir__, "Fastfile.app"))
