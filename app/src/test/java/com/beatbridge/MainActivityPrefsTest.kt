@@ -2,75 +2,56 @@ package com.beatbridge
 
 import android.Manifest
 import android.os.Build
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MainActivityPrefsTest {
 
     @Test
-    fun prefsName_isCorrect() {
+    fun savedPreferenceKeys_areStableAndDistinct() {
+        // Renaming any of these silently drops every user's saved settings.
         assertEquals("beatbridge_prefs", MainActivity.PREFS_NAME)
-    }
-
-    @Test
-    fun prefSelectedDevicesKey_isCorrect() {
         assertEquals("selected_device_addresses", MainActivity.PREF_SELECTED_DEVICES)
-    }
-
-    @Test
-    fun prefSelectedAppsKey_isCorrect() {
         assertEquals("selected_app_packages", MainActivity.PREF_SELECTED_APPS)
-    }
-
-    @Test
-    fun prefLaunchDelayKey_isCorrect() {
         assertEquals("launch_delay_seconds", MainActivity.PREF_LAUNCH_DELAY)
-    }
-
-    @Test
-    fun prefDeviceAskPrefix_isCorrect() {
         assertEquals("device_ask_", MainActivity.PREF_DEVICE_ASK_PREFIX)
-    }
-
-    @Test
-    fun prefDeviceEqPrefix_isCorrect() {
         assertEquals("device_eq_", MainActivity.PREF_DEVICE_EQ_PREFIX)
+
+        val keys = setOf(
+            MainActivity.PREF_SELECTED_DEVICES,
+            MainActivity.PREF_SELECTED_APPS,
+            MainActivity.PREF_ANY_DEVICE,
+            MainActivity.PREF_LAUNCH_DELAY,
+            MainActivity.PREF_DEVICE_APPS_PREFIX,
+            MainActivity.PREF_DEVICE_ASK_PREFIX,
+            MainActivity.PREF_DEVICE_EQ_PREFIX,
+            MainActivity.PREF_NOTIFICATION_PERMISSION_PROMPTED,
+        )
+        assertEquals(
+            "Preference keys must be unique to avoid collisions in SharedPreferences",
+            8, keys.size
+        )
     }
 
     @Test
     fun supportedLanguageTags_coverEveryShippedLocale() {
-        assertEquals(
-            listOf(
-                "en",
-                "ar",
-                "bn",
-                "cs",
-                "de",
-                "es",
-                "fa",
-                "fr",
-                "hi",
-                "id",
-                "it",
-                "ja",
-                "ko",
-                "ms",
-                "nl",
-                "pl",
-                "pt-BR",
-                "pt-PT",
-                "ro",
-                "ru",
-                "th",
-                "tr",
-                "uk",
-                "ur",
-                "vi",
-                "zh-CN",
-                "zh-TW",
-            ),
-            MainActivity.SUPPORTED_LANGUAGE_TAGS,
-        )
+        // Unit tests run with the app module as working directory.
+        val res = File("src/main/res")
+        assertTrue("res folder not found at ${res.absolutePath}", res.isDirectory)
+        val legacyCodes = mapOf("in" to "id", "iw" to "he", "ji" to "yi")
+        val shippedTags = res.listFiles { dir ->
+            dir.isDirectory && dir.name.startsWith("values-") && File(dir, "strings.xml").isFile
+        }!!.map { dir ->
+            val parts = dir.name.removePrefix("values-").split("-")
+            val language = legacyCodes[parts[0]] ?: parts[0]
+            val region = parts.getOrNull(1)?.removePrefix("r")
+            if (region == null) language else "$language-$region"
+        }
+        assertTrue("no translated values-* folders found", shippedTags.isNotEmpty())
+        val missing = shippedTags.filterNot { it in MainActivity.SUPPORTED_LANGUAGE_TAGS }
+        assertEquals("Shipped locales missing from SUPPORTED_LANGUAGE_TAGS", emptyList<String>(), missing)
         assertEquals(
             MainActivity.SUPPORTED_LANGUAGE_TAGS.size,
             MainActivity.SUPPORTED_LANGUAGE_TAGS.toSet().size,
@@ -131,39 +112,29 @@ class MainActivityPrefsTest {
     }
 
     @Test
-    fun monitoringDoesNotStartWithoutBluetoothPermission() {
-        assertEquals(
-            false,
-            MainActivity.shouldMonitor(
-                hasBluetoothPermissions = false,
-                anyDevice = true,
-                selectedAddresses = setOf("AA:BB:CC:DD:EE:FF"),
-            )
+    fun monitoringStartsOnlyWithPermissionAndSomethingConfigured() {
+        data class Case(
+            val hasBluetoothPermissions: Boolean,
+            val anyDevice: Boolean,
+            val selectedAddresses: Set<String>,
+            val expected: Boolean,
         )
-    }
-
-    @Test
-    fun monitoringStartsForConfiguredDeviceWithPermission() {
-        assertEquals(
-            true,
-            MainActivity.shouldMonitor(
-                hasBluetoothPermissions = true,
-                anyDevice = false,
-                selectedAddresses = setOf("AA:BB:CC:DD:EE:FF"),
+        val device = setOf("AA:BB:CC:DD:EE:FF")
+        listOf(
+            Case(hasBluetoothPermissions = false, anyDevice = true, selectedAddresses = device, expected = false),
+            Case(hasBluetoothPermissions = true, anyDevice = false, selectedAddresses = device, expected = true),
+            Case(hasBluetoothPermissions = true, anyDevice = false, selectedAddresses = emptySet(), expected = false),
+        ).forEach { case ->
+            assertEquals(
+                case.toString(),
+                case.expected,
+                MainActivity.shouldMonitor(
+                    hasBluetoothPermissions = case.hasBluetoothPermissions,
+                    anyDevice = case.anyDevice,
+                    selectedAddresses = case.selectedAddresses,
+                ),
             )
-        )
-    }
-
-    @Test
-    fun monitoringStaysStoppedWhenNothingIsConfigured() {
-        assertEquals(
-            false,
-            MainActivity.shouldMonitor(
-                hasBluetoothPermissions = true,
-                anyDevice = false,
-                selectedAddresses = emptySet(),
-            )
-        )
+        }
     }
 
     @Test
@@ -202,24 +173,6 @@ class MainActivityPrefsTest {
                 MusicApp("com.example.two", "Zulu"),
             ),
             normalizeMusicApps(apps),
-        )
-    }
-
-    @Test
-    fun prefKeys_areDistinct() {
-        val keys = setOf(
-            MainActivity.PREF_SELECTED_DEVICES,
-            MainActivity.PREF_SELECTED_APPS,
-            MainActivity.PREF_ANY_DEVICE,
-            MainActivity.PREF_LAUNCH_DELAY,
-            MainActivity.PREF_DEVICE_APPS_PREFIX,
-            MainActivity.PREF_DEVICE_ASK_PREFIX,
-            MainActivity.PREF_DEVICE_EQ_PREFIX,
-            MainActivity.PREF_NOTIFICATION_PERMISSION_PROMPTED,
-        )
-        assertEquals(
-            "Preference keys must be unique to avoid collisions in SharedPreferences",
-            8, keys.size
         )
     }
 }

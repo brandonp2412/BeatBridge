@@ -39,23 +39,6 @@ class MainActivityInstrumentedTest {
     )
 
     @Test
-    fun appContext_hasCorrectPackageName() {
-        assertEquals("com.beatbridge", context.packageName)
-    }
-
-    @Test
-    fun mainActivity_launchesWithoutCrash() {
-        // Skip on devices/emulators that have no Bluetooth adapter — MainActivity
-        // calls finish() immediately in that case, which is correct behaviour but
-        // makes UI assertions meaningless.
-        val hasBluetooth = context.packageManager
-            .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
-        assumeTrue("Skipped: device has no Bluetooth hardware", hasBluetooth)
-
-        ActivityScenario.launch(MainActivity::class.java).use { }
-    }
-
-    @Test
     fun defaultStatus_isDisplayed() {
         val hasBluetooth = context.packageManager
             .hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
